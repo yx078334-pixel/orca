@@ -67,9 +67,14 @@ jobs:
           node config/scripts/native-build/windows/windows-rust-build-scope.mjs
           pnpm run build:native
 
-      # Same unsigned path as pnpm build:win, with publishing disabled for Actions.
+      # pnpm forwards extra args after a literal `--`, so `pnpm build:win -- --publish never`
+      # becomes `electron-builder ... --win -- --publish never` and CI still tries to publish.
       - name: Build unsigned Windows installer
-        run: pnpm build:win -- --publish never
+        run: |
+          set -euo pipefail
+          pnpm run build:desktop
+          pnpm run ensure:electron-runtime
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish never
 
       - name: Confirm NSIS installer
         id: installer
