@@ -2,7 +2,7 @@ import type { AgentType } from '../../../shared/agent-status/contracts/agent-sta
 import type { NativeChatLineDecoder } from './transcript-decoded-line'
 import { resolveNativeChatTranscriptAgent } from '../../../shared/native-chat/native-chat-agent-support'
 import { decodeClaudeChatTranscriptLine } from './transcript-line-decoders-claude'
-import { decodeCodexTranscriptLine } from './transcript-line-decoders-codex'
+import { decodeCodexTranscriptLineWithReplyUsage } from './codex-transcript-reply-usage'
 import { decodeCopilotTranscriptLine } from './transcript-line-decoders-copilot'
 import { decodeGrokTranscriptLine } from './transcript-line-decoders-grok'
 import { decodeMuseTranscriptLine } from './transcript-line-decoders-muse'
@@ -15,7 +15,7 @@ export function nativeChatLineDecoderForAgent(agent: AgentType): NativeChatLineD
     return decodeClaudeChatTranscriptLine
   }
   if (transcriptAgent === 'codex') {
-    return decodeCodexTranscriptLine
+    return decodeCodexTranscriptLineWithReplyUsage()
   }
   if (transcriptAgent === 'copilot') {
     return decodeCopilotTranscriptLine

@@ -18,6 +18,9 @@ import { MistralVibeAccountsSection } from './providers/MistralVibeAccountsSecti
 import { getAccountsMistralVibeSearchEntries } from './providers/mistral-vibe-accounts-search'
 import { RemoteCliUsageAccountsSection } from './providers/RemoteCliUsageAccountsSection'
 import { DeepSeekAccountsSection } from './usage/DeepSeekAccountsSection'
+import { RelayAccountsSection } from './usage/RelayAccountsSection'
+import { getAccountsRelaySearchEntries } from './accounts-relay-search'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { MiniMaxAccountsSection } from './usage/MiniMaxAccountsSection'
 import { ZcodePlanAccountsSection } from './usage/ZcodePlanAccountsSection'
 import type { UsageCredentialHost } from './usage/usage-credential-host'
@@ -43,6 +46,7 @@ export function renderAccountsUsageSections(options: {
     ) => void
   } | null
   usageCredentialHost: UsageCredentialHost
+  accountOwner: RuntimeClientTarget
   /** Whether the remote label is the environment's real name, not the prose fallback. */
   usageCredentialHostNamed: boolean
   usageHostSettings: UsageHostSettingsModel
@@ -58,6 +62,7 @@ export function renderAccountsUsageSections(options: {
     remoteCliUsage,
     usageCredentialHost,
     usageCredentialHostNamed,
+    accountOwner,
     usageHostSettings,
     miniMaxRateLimits,
     deepSeekRateLimits,
@@ -150,6 +155,14 @@ export function renderAccountsUsageSections(options: {
           hostNamed={usageCredentialHostNamed}
           deepseekRateLimits={deepSeekRateLimits}
         />
+      </SettingsSearchScope>
+    ) : null,
+    matchesSettingsSearch(searchQuery, getAccountsRelaySearchEntries()) ? (
+      <SettingsSearchScope
+        key={`relays:${accountOwnerKey}`}
+        entries={getAccountsRelaySearchEntries()}
+      >
+        <RelayAccountsSection owner={accountOwner} />
       </SettingsSearchScope>
     ) : null
   ]

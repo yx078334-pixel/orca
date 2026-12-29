@@ -12,6 +12,9 @@ import { acpLaunchSpecFor } from '../../agent-acp/acp-launch-registry'
 import { acpRelayWorkMarkers } from '../process/acp-relay-work-markers'
 import { AcpTimelineTranslator } from './acp-timeline-translator'
 import type { AcpLocalPidProbe, AcpLocalPidProbeResult } from './acp-background-task-timeline'
+import { AcpHistoryJournalOverlay } from '../history/acp-history-journal-overlay'
+import { createProviderTimelineAssembler } from '../../native-chat/agent-session-timeline/provider-timeline-assembler'
+import { projectStructuredItemsToNativeChat } from '#shared/agent-session/view/structured-agent-session-projection'
 
 const SESSION = 'oc-session-1'
 const OPENCODE_DIALECT = acpLaunchSpecFor('opencode2')!.dialect
@@ -206,5 +209,142 @@ describe('OpenCode background shell tasks', () => {
       { taskId: 'sh_1', state: 'unverifiable', settledAt: 400 }
     ])
     expect(h.translator.backgroundTasks.runningIds).toEqual([])
+  })
+
+  it('stamps OpenCode prompt usage onto the streamed reply before the turn ends', () => {
+    const h = createHarness()
+    h.translator.contextModels(
+      { currentModelId: 'mxxzzz-Hermes / GPT-6.2-Sol', availableModels: [] },
+      1
+    )
+    h.translator.openPrompt('msg-1', 10)
+    h.update(chunk('asst-1', '收到'), 20)
+    const events = h.translator.promptResult(
+      'msg-1',
+      {
+        stopReason: 'end_turn',
+        usage: {
+          inputTokens: 18,
+          outputTokens: 2,
+          totalTokens: 24,
+          cachedReadTokens: 4,
+          cachedWriteTokens: 1
+        }
+      },
+      30
+    )
+    const stampAt = events.findIndex(
+      (event) =>
+        event.type === 'item.update' &&
+        event.body.kind === 'message' &&
+        event.body.replyUsage !== undefined
+    )
+    const endAt = events.findIndex((event) => event.type === 'turn.end')
+    expect(stampAt).toBeGreaterThanOrEqual(0)
+    expect(endAt).toBeGreaterThan(stampAt)
+    expect(events[stampAt]).toMatchObject({
+      type: 'item.update',
+      body: {
+        kind: 'message',
+        role: 'assistant',
+        model: 'mxxzzz-Hermes / GPT-6.2-Sol',
+        replyUsage: {
+          model: 'mxxzzz-Hermes / GPT-6.2-Sol',
+          inputTokens: 18,
+          outputTokens: 2,
+          cacheTokens: 5
+        }
+      }
+    })
+  })
+
+  it('keeps OpenCode bot-chat reply usage after the turn-end text flush', () => {
+    const overlay = new AcpHistoryJournalOverlay()
+    const translator = new AcpTimelineTranslator({
+      sessionId: SESSION,
+      dialect: OPENCODE_DIALECT
+    })
+    const assembler = createProviderTimelineAssembler({
+      sink: overlay.sink,
+      sessionId: 'bot-chat-1',
+      agent: 'opencode',
+      generation: 'gen-1',
+      namespace: SESSION,
+      schedule: () => () => {}
+    })
+    const apply = (events: readonly ProviderTimelineEvent[]) => {
+      for (const event of events) {
+        const result = assembler.apply(event)
+        expect(result.admission.accepted).toBe(true)
+      }
+    }
+    translator.contextModels(
+      { currentModelId: 'mxxzzz-Hermes / GPT-6.2-Sol', availableModels: [] },
+      1
+    )
+    apply(translator.openPrompt('msg-1', 10).events)
+    apply(
+      translator.notification(
+        'session/update',
+        { sessionId: SESSION, update: chunk('asst-1', '收到2') },
+        20
+      )
+    )
+    apply(
+      translator.promptResult(
+        'msg-1',
+        {
+          stopReason: 'end_turn',
+          usage: {
+            inputTokens: 18,
+            outputTokens: 2,
+            totalTokens: 24,
+            cachedReadTokens: 4,
+            cachedWriteTokens: 1
+          }
+        },
+        30
+      )
+    )
+    assembler.dispose()
+    const assistant = overlay
+      .created()
+      .map((item) => ({
+        itemId: 'legacy:opencode:bot:asst-1',
+        revision: 1,
+        sequence: 1,
+        observedAt: 30,
+        body: item.body
+      }))
+      .find((item) => item.body.kind === 'message' && item.body.role === 'assistant')
+    expect(assistant?.body).toMatchObject({
+      kind: 'message',
+      role: 'assistant',
+      model: 'mxxzzz-Hermes / GPT-6.2-Sol',
+      replyUsage: {
+        model: 'mxxzzz-Hermes / GPT-6.2-Sol',
+        inputTokens: 18,
+        outputTokens: 2,
+        cacheTokens: 5
+      }
+    })
+    expect(
+      projectStructuredItemsToNativeChat([
+        {
+          itemId: 'legacy:opencode:bot:asst-1',
+          revision: 2,
+          sequence: 2,
+          observedAt: 30,
+          body: assistant!.body
+        }
+      ])[0]
+    ).toMatchObject({
+      model: 'mxxzzz-Hermes / GPT-6.2-Sol',
+      replyUsage: {
+        inputTokens: 18,
+        outputTokens: 2,
+        cacheTokens: 5
+      }
+    })
   })
 })

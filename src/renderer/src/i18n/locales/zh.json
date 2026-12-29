@@ -11616,7 +11616,17 @@
                 "aic": "aic"
               }
             },
-            "claudePolling": "轮询"
+            "claudePolling": "轮询",
+            "relay": {
+              "title": "API 中转",
+              "description": "显示 mxxzzz 及其他 OpenAI 兼容 New API 中转的剩余余额。",
+              "kw": {
+                "mxxzzz": "mxxzzz",
+                "relay": "中转",
+                "balance": "余额",
+                "newapi": "new api"
+              }
+            }
           }
         },
         "advanced": {
@@ -15844,6 +15854,27 @@
           "keySaved": "DeepSeek API 密钥已保存",
           "keySaveFailed": "DeepSeek API 密钥更新失败",
           "title": "DeepSeek API"
+        },
+        "RelayAccountsSection": {
+          "loadFailed": "无法读取此主机上的中转余额。",
+          "title": "API 中转",
+          "subtitle": "显示 mxxzzz 及其他 OpenAI 兼容 New API 中转的剩余余额。",
+          "remaining": "剩余 {{amount}}",
+          "used": "已用 {{amount}}",
+          "total": "总计 {{amount}}",
+          "noBalance": "点击刷新以加载剩余余额。",
+          "needKey": "请保存 API 密钥，或在 OpenCode 中配置密钥。",
+          "opencodeKey": "正在使用 OpenCode 配置中的 API 密钥。",
+          "refresh": "刷新",
+          "keyTitle": "API 密钥",
+          "keySaved": "已保存",
+          "keyPlaceholder": "sk-…",
+          "addUrlPlaceholder": "https://relay.example/v1",
+          "save": "保存",
+          "forget": "忘记密钥",
+          "addTitle": "添加其他中转",
+          "addName": "中转名称",
+          "add": "添加中转"
         },
         "CopilotAccountsSection": {
           "source": {
@@ -22646,6 +22677,12 @@
       "copyMessage": {
         "copied": "已复制",
         "copy": "复制消息"
+      },
+      "replyUsage": {
+        "model": "模型 {{model}}",
+        "input": "输入 {{value}}",
+        "output": "输出 {{value}}",
+        "cache": "缓存 {{value}}"
       },
       "scrollMessageToTop": "将此消息滚动到顶部",
       "loadingEarlier": "正在加载…",

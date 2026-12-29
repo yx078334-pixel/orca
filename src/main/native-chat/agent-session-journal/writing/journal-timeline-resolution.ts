@@ -262,6 +262,29 @@ function resolveTimelineItem(
   }
 }
 
+/** Text flushes rewrite the row from the stream and would otherwise drop stamped reply usage. */
+function withHeldReplyUsage<T extends { body: AgentJournalMessageItem }>(
+  resolution: T,
+  held: AgentJournalItemBody | undefined
+): T {
+  if (held?.kind !== 'message') {
+    return resolution
+  }
+  const model = resolution.body.model ?? held.model
+  const replyUsage = resolution.body.replyUsage ?? held.replyUsage
+  if (model === resolution.body.model && replyUsage === resolution.body.replyUsage) {
+    return resolution
+  }
+  return {
+    ...resolution,
+    body: {
+      ...resolution.body,
+      ...(model ? { model } : {}),
+      ...(replyUsage ? { replyUsage } : {})
+    }
+  }
+}
+
 function withSavedCall<T extends { body: AgentJournalItemBody; keepsSavedCall?: true }>(
   resolution: T,
   saved: AgentJournalItemBody | undefined
@@ -291,7 +314,10 @@ export function resolveJournalGuardedItem(
   placement: AgentJournalTurnScope
 ): JournalTimelineItemResult {
   const held = view.item(agentJournalItemKey(given.identity))
-  const resolution = given.kind === 'guarded-item' ? withSavedCall(given, held?.body) : given
+  const resolution =
+    given.kind === 'guarded-item'
+      ? withSavedCall(given, held?.body)
+      : withHeldReplyUsage(given, held?.body)
   const scope = held ? (held.turnScope ?? AGENT_JOURNAL_THREAD_SCOPE) : placement
   if (resolution.kind === 'guarded-item') {
     if (

@@ -29,6 +29,7 @@ import { NATIVE_CHAT_NARRATION_PRESENTATION } from '#shared/native-chat/transcri
 import { isClaudeNarration } from '../../claude/transcripts/claude-narration'
 import { isClaudeDeliveredTurnStart } from '../../claude/transcripts/claude-delivered-message'
 import { claudeLocalCommandReplyText } from '../../claude/transcripts/claude-local-command-reply'
+import { claudeNativeChatReplyUsage } from '#shared/native-chat/native-chat-reply-usage'
 
 function withEditPatch(blocks: NativeChatBlock[], patch: NativeChatEditPatch): NativeChatBlock[] {
   let attached = false
@@ -123,9 +124,12 @@ function decodeClaudeTranscriptRecord(
     return null
   }
   const messageId = extractString(record.uuid) ?? extractString(message?.id)
+  const replyUsage = role === 'assistant' ? claudeNativeChatReplyUsage(message) : undefined
   return {
     id: messageId ?? fallbackId,
     role: claudeMessageRole(role, blocks, message?.content),
+    ...(replyUsage?.model ? { model: replyUsage.model } : {}),
+    ...(replyUsage ? { replyUsage } : {}),
     // Decode ! command echoes so harness filtering cannot hide them and strand the local echo.
     blocks:
       role === 'user'

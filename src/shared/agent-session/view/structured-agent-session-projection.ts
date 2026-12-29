@@ -135,6 +135,10 @@ export function projectStructuredItemToNativeChat(
           ? { drawnMarkdown: projected.drawnMarkdown }
           : {}),
         ...(item.shortened && item.body.kind === 'message' ? { shortened: true } : {}),
+        ...(item.body.kind === 'message' && item.body.model ? { model: item.body.model } : {}),
+        ...(item.body.kind === 'message' && item.body.replyUsage
+          ? { replyUsage: item.body.replyUsage }
+          : {}),
         journalRevision: item.revision
       }
     : null

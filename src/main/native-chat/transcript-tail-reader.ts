@@ -235,7 +235,12 @@ export async function readNativeChatTranscriptTailFile<L = NativeChatTurnLifecyc
     onDecodedLine?.(line, fallbackId, lineOffset, decoded)
     // Newest first: a line's messages push last-to-first so the final reversal restores their order.
     for (const message of nativeChatDecodedMessages(decoded).toReversed()) {
-      messages.push({ message, offset: lineOffset })
+      const index = messages.findIndex((entry) => entry.message.id === message.id)
+      if (index !== -1) {
+        messages[index] = { message, offset: messages[index]!.offset }
+      } else {
+        messages.push({ message, offset: lineOffset })
+      }
     }
   }
 }

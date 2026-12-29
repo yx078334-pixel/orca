@@ -1,0 +1,116 @@
+name: Custom Windows desktop build
+
+# Fork-owned unsigned Windows packaging. Upstream Windows jobs skip every
+# repository except stablyai/orca, so this workflow must stay ungated.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - cursor/mxxzzz-balance-chat-usage-5652
+
+permissions:
+  contents: read
+
+concurrency:
+  group: custom-windows-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: Build unsigned Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      NODE_OPTIONS: --max-old-space-size=4096
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      # pnpm must be on PATH before setup-node so the packageManager pin is used.
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          check-latest: true
+          package-manager-cache: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: config/.bun-version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # build:desktop includes the mobile web bundle, which needs mobile/node_modules.
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: pnpm install --frozen-lockfile
+
+      # Packaging verifies orca.exe and orca-agent-hook.exe. build:win does not compile them.
+      - name: Build Windows native helpers
+        run: |
+          set -euo pipefail
+          node config/scripts/native-build/windows/windows-rust-build-scope.mjs
+          pnpm run build:native
+
+      # pnpm forwards extra args after a literal `--`, so `pnpm build:win -- --publish never`
+      # becomes `electron-builder ... --win -- --publish never` and CI still tries to publish.
+      - name: Build unsigned Windows installer
+        run: |
+          set -euo pipefail
+          pnpm run build:desktop
+          pnpm run ensure:electron-runtime
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish never
+
+      - name: Confirm NSIS installer
+        id: installer
+        run: |
+          set -euo pipefail
+          installer='dist/orca-windows-setup.exe'
+          if [[ ! -f "$installer" ]]; then
+            echo "::error::Expected NSIS installer at $installer"
+            ls -la dist || true
+            exit 1
+          fi
+          ls -lh "$installer"
+          echo "path=$installer" >> "$GITHUB_OUTPUT"
+
+      - name: Upload NSIS installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: orca-windows-setup-${{ github.sha }}
+          path: dist/orca-windows-setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Zip unpacked Windows app
+        if: always() && hashFiles('dist/win-unpacked/Orca.exe') != ''
+        shell: pwsh
+        run: |
+          if (Test-Path dist/orca-windows-unpacked.zip) {
+            Remove-Item dist/orca-windows-unpacked.zip -Force
+          }
+          Compress-Archive -Path dist/win-unpacked -DestinationPath dist/orca-windows-unpacked.zip -Force
+
+      - name: Upload unpacked Windows app
+        if: always() && hashFiles('dist/orca-windows-unpacked.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: orca-windows-unpacked-${{ github.sha }}
+          path: dist/orca-windows-unpacked.zip
+          if-no-files-found: warn
+          retention-days: 14

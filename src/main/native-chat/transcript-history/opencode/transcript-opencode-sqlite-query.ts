@@ -11,6 +11,7 @@ import { columnExists, tableExists } from '../../../opencode-usage/schema-helper
 import { asRecord } from '../../../ai-vault/parsing/session-record-fields'
 import { extractString } from '../../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../../ai-vault/parsing/session-json-object'
+import { openCodeNativeChatReplyUsage } from '#shared/native-chat/native-chat-reply-usage'
 import type SyncDatabase from '../../../sqlite/sync-database'
 import { rowsOf, rowsWithinBudget } from './transcript-opencode-row-budget'
 import {
@@ -294,6 +295,7 @@ function mapMessageRows(
       (max, row) => (row.time_updated > max ? row.time_updated : max),
       0
     )
+    const replyUsage = role === 'assistant' ? openCodeNativeChatReplyUsage(record) : undefined
     for (const message of messages.toReversed()) {
       items.push({
         rowid: row.message_rowid,
@@ -301,7 +303,9 @@ function mapMessageRows(
         message: {
           ...message,
           transcriptOffset: row.message_rowid,
-          ...(agent === 'zcode' ? { transcriptOrder: row.transcript_order } : {})
+          ...(agent === 'zcode' ? { transcriptOrder: row.transcript_order } : {}),
+          ...(message.role === 'assistant' && replyUsage?.model ? { model: replyUsage.model } : {}),
+          ...(message.role === 'assistant' && replyUsage ? { replyUsage } : {})
         }
       })
     }

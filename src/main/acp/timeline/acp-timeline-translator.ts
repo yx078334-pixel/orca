@@ -31,6 +31,20 @@ import { acpAuthenticationRequired, acpPromptErrorDetail } from '../turns/acp-pr
 import type { AcpTextDrop } from './acp-turn-messages'
 import type { PendingAcpFailureNotice } from './acp-provisional-failure-notices'
 import type { NativeChatSubagentState } from '../../../shared/native-chat/native-chat-types'
+import {
+  acpNativeChatReplyUsage,
+  grokNativeChatReplyUsage,
+  mergeNativeChatReplyUsage,
+  nativeChatReplyUsage,
+  type NativeChatReplyUsage
+} from '#shared/native-chat/native-chat-reply-usage'
+import { acpNamedTextKey } from './acp-turn-messages'
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
 
 export type AcpTimelineTranslatorOptions = {
   sessionId: string
@@ -43,6 +57,8 @@ export type AcpTimelineTranslatorOptions = {
   /** Present only when the provider child shares this OS PID namespace. */
   probeLocalPid?: AcpLocalPidProbe
   workingContextWindow?: (reported: number) => number
+  /** Session/turn model used when the provider reply omits one. */
+  currentModel?: () => string | undefined
 }
 
 /** Consume frames once; callers retry returned events. State lasts only for this provider child. */
@@ -68,6 +84,12 @@ export class AcpTimelineTranslator {
   beforeRequest?: (request: AcpSteerReadRequest) => void
   private readonly agentTurns: AcpAgentTurns
   private readonly updateContext: AcpPreparedSessionUpdateContext
+  private lastAssistant: {
+    item: string
+    text: string
+    join: { thread?: string; turn?: string }
+  } | null = null
+  private sessionModel: string | undefined
 
   constructor(private readonly options: AcpTimelineTranslatorOptions) {
     this.dialect = options.dialect ?? GENERIC_ACP_DIALECT
@@ -142,14 +164,29 @@ export class AcpTimelineTranslator {
 
   promptResult(
     clientMessageId: string,
-    { stopReason, _meta }: PromptResponse,
+    { stopReason, _meta, usage: promptUsage }: PromptResponse,
     at: number,
     cancel?: AcpPromptCancel,
     nextTurn?: string
   ): ProviderTimelineEvent[] {
     const hookBlock = this.dialect.hookBlock?.(_meta)
+    // Stamp while the turn is still running: a later item.update is dropped as turn-settled.
+    const usage = mergeNativeChatReplyUsage(
+      mergeNativeChatReplyUsage(
+        acpNativeChatReplyUsage(promptUsage, this.replyModel()),
+        grokNativeChatReplyUsage({ _meta, usage: asRecord(_meta)?.usage })
+      ),
+      nativeChatReplyUsage({ model: this.replyModel() })
+    )
+    const stamped = usage
+      ? this.stampAssistantReplyUsage(usage, { thread: this.providerSessionId })
+      : []
     const end = this.finishPrompt(clientMessageId, { stopReason, at, hookBlock, cancel, nextTurn })
-    return [...end, ...this.context.promptResult(_meta, at, this.dialect, this.providerSessionId)]
+    return [
+      ...stamped,
+      ...end,
+      ...this.context.promptResult(_meta, at, this.dialect, this.providerSessionId)
+    ]
   }
 
   /** Only agent-authored failures supply diagnostic text; connection loss is handled separately. */
@@ -178,8 +215,18 @@ export class AcpTimelineTranslator {
     return events
   }
 
-  contextModels = (models: unknown, at: number): ProviderTimelineEvent[] =>
-    this.context.models(models, at, this.dialect, { thread: this.options.sessionId })
+  contextModels = (models: unknown, at: number): ProviderTimelineEvent[] => {
+    const current = asRecord(models)?.currentModelId
+    if (typeof current === 'string' && current.trim()) {
+      this.sessionModel = current.trim()
+    }
+    return this.context.models(models, at, this.dialect, { thread: this.options.sessionId })
+  }
+
+  private replyModel(): string | undefined {
+    const current = this.options.currentModel?.()?.trim()
+    return current || this.sessionModel
+  }
 
   /** Discard loaded history except context-window information. */
   beginLoad = (): void => this.context.beginLoad(Boolean(this.prompts.current))
@@ -253,6 +300,19 @@ export class AcpTimelineTranslator {
     this.agentTurns.commitWake(turn, events.length > 0)
     this.ownership.messages.observe(owner.turn, update)
     events.push(...acpExtensionSideEvents(extension, join, at, this.updateContext, !!compacting))
+    const billed =
+      extension?.billedUsed?.kind === 'estimate'
+        ? nativeChatReplyUsage({
+            model: this.replyModel(),
+            inputTokens: extension.billedUsed.usage.inputTokens,
+            outputTokens: extension.billedUsed.usage.outputTokens,
+            cacheReadTokens: extension.billedUsed.usage.cacheReadInputTokens,
+            cacheCreationTokens: extension.billedUsed.usage.cacheCreationInputTokens
+          })
+        : undefined
+    if (billed) {
+      events.push(...this.stampAssistantReplyUsage(billed, join))
+    }
     const frame = { turn, at, standard, update, extension, join }
     const absorbed = settledCommand ? [] : this.prompts.absorb(compacting, frame)
     if (absorbed) {
@@ -273,7 +333,9 @@ export class AcpTimelineTranslator {
       return events
     }
     if (standard) {
-      return [...events, ...this.emitStandardUpdate({ standard, turn, at, join })]
+      const translated = this.emitStandardUpdate({ standard, turn, at, join })
+      this.noteAssistantText(translated, join)
+      return [...events, ...translated]
     }
     if (method === 'session/update') {
       events.push({ type: 'provider.frame', frameKind: method, payload: params, join })
@@ -340,6 +402,46 @@ export class AcpTimelineTranslator {
     this.started.set(turn, true)
     this.activeTurn = turn
     return [...preempted, ...this.prompts.startOrOpen(turn, at)]
+  }
+
+  private noteAssistantText(
+    events: readonly ProviderTimelineEvent[],
+    join: { thread?: string; turn?: string }
+  ): void {
+    for (const event of events) {
+      if (event.type !== 'text.delta' || event.channel !== 'assistant') {
+        continue
+      }
+      const item = 'id' in event.item ? event.item.id : acpNamedTextKey('anonymous', 'assistant')
+      this.lastAssistant =
+        this.lastAssistant?.item === item
+          ? { ...this.lastAssistant, text: this.lastAssistant.text + event.text, join }
+          : { item, text: event.text, join }
+    }
+  }
+
+  private stampAssistantReplyUsage(
+    replyUsage: NativeChatReplyUsage,
+    join: { thread?: string; turn?: string }
+  ): ProviderTimelineEvent[] {
+    const last = this.lastAssistant
+    if (!last || last.text.length === 0) {
+      return []
+    }
+    return [
+      {
+        type: 'item.update',
+        item: last.item,
+        body: {
+          kind: 'message',
+          role: 'assistant',
+          blocks: [{ type: 'text', text: last.text }],
+          ...(replyUsage.model ? { model: replyUsage.model } : {}),
+          replyUsage
+        },
+        join: last.join.turn ? last.join : join
+      }
+    ]
   }
 
   private end(turn: string): void {

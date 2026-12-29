@@ -22,6 +22,8 @@ import { publishCodexTurnLifecycle } from './codex-structured-journal-translatio
 import { codexProviderRetryRowBody, isCodexProviderRetryFrame } from './codex-provider-retry-row'
 import { createCodexThreadItemRouter } from './codex-structured-journal-thread-item-routing'
 import { readCodexTurnId } from '../../app-server/codex-structured-thread-facts'
+import { readRecord } from '../../app-server/codex-item-field-readers'
+import { codexNativeChatReplyUsage } from '#shared/native-chat/native-chat-reply-usage'
 import {
   observeCodexExecutionFrame,
   readCodexBackgroundTaskFrame
@@ -191,6 +193,13 @@ function createCodexTranslation(
             params,
             capturedAt
           })
+          if (threadId === primaryThreadId) {
+            const usage = readRecord(readRecord(params).tokenUsage).last
+            const replyUsage = codexNativeChatReplyUsage(usage, deps.model?.() ?? undefined)
+            if (replyUsage) {
+              items.stampLastAssistantReplyUsage(replyUsage)
+            }
+          }
           return publishActivity(event, CODEX_JOURNAL_ADMITTED)
         }
         const discarded = items.openText.discardBeforeFlush(event)

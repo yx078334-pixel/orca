@@ -109,9 +109,21 @@ function messageBlocks(envelope: ClaudeMessageEnvelope): NativeChatBlock[] {
   return blocks
 }
 
-export function claudeMessageBody(envelope: ClaudeMessageEnvelope): AgentJournalMessageItem | null {
+export function claudeMessageBody(
+  envelope: ClaudeMessageEnvelope,
+  replyUsage?: AgentJournalMessageItem['replyUsage']
+): AgentJournalMessageItem | null {
   const blocks = messageBlocks(envelope)
-  return blocks.length > 0 ? { kind: 'message', role: envelope.role, blocks } : null
+  if (blocks.length === 0) {
+    return null
+  }
+  return {
+    kind: 'message',
+    role: envelope.role,
+    blocks,
+    ...(replyUsage?.model ? { model: replyUsage.model } : {}),
+    ...(replyUsage ? { replyUsage } : {})
+  }
 }
 
 export function claudeHasReplayContent(envelope: ClaudeMessageEnvelope): boolean {

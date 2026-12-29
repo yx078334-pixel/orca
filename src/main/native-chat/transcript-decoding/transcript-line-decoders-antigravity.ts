@@ -3,6 +3,11 @@ import { extractAntigravityUserRequest } from '../../../shared/agent-hook-listen
 import { stripAntigravityOrcaContextPrefix } from '../../../shared/agent-session/view/messages/antigravity-orca-context-prefix'
 import { extractString } from '../../../shared/text/trimmed-string'
 import { timestampMs } from '../../ai-vault/parsing/session-record-time'
+import { nativeChatReplyUsage } from '#shared/native-chat/native-chat-reply-usage'
+
+function isUsageRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 export function isAntigravitySystemMessageRecord(record: Record<string, unknown>): boolean {
   return extractString(record.type) === 'SYSTEM_MESSAGE'
@@ -45,6 +50,15 @@ export function decodeAntigravityTranscriptRecord(
   }
   if (source === 'MODEL' && type === 'PLANNER_RESPONSE' && content.trim()) {
     const model = extractString(record.model)
+    const rawUsage = record.usage ?? record.token_usage ?? record.tokens
+    const usage = isUsageRecord(rawUsage) ? rawUsage : null
+    const replyUsage = nativeChatReplyUsage({
+      model,
+      inputTokens: usage?.input_tokens ?? usage?.inputTokens,
+      outputTokens: usage?.output_tokens ?? usage?.outputTokens,
+      cacheReadTokens:
+        usage?.cache_read_input_tokens ?? usage?.cached_input_tokens ?? usage?.cacheReadInputTokens
+    })
     return {
       recordId,
       message: {
@@ -53,7 +67,8 @@ export function decodeAntigravityTranscriptRecord(
         blocks: [{ type: 'text', text: content }],
         timestamp,
         source: 'transcript',
-        ...(model ? { model } : {})
+        ...(model ? { model } : {}),
+        ...(replyUsage ? { replyUsage } : {})
       }
     }
   }

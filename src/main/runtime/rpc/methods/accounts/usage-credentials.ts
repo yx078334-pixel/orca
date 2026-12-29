@@ -4,6 +4,20 @@ import {
   UsageCredentialSessionCookieParams
 } from '../../../../../shared/rpc-contract/accounts/usage-credentials-params'
 import {
+  RelayProviderIdParams,
+  RelayRefreshParams,
+  RelaySaveApiKeyParams,
+  RelaySaveProviderParams
+} from '#shared/rpc-contract/accounts/relay-balance-params'
+import {
+  clearRelayProviderApiKey,
+  deleteRelayProvider,
+  getRelayAccountsStatus,
+  refreshRelayBalance,
+  saveRelayProvider,
+  saveRelayProviderApiKey
+} from '../../../../relay-balance/relay-balance-commands'
+import {
   assertMiniMaxCredentialOpensHere,
   clearMiniMaxApiKeyCredential,
   clearMiniMaxSessionCookieCredential,
@@ -178,6 +192,69 @@ export const USAGE_CREDENTIAL_METHODS = [
     handler: async (_, { runtime }): Promise<RpcResultByMethod['accounts.deepseekClearApiKey']> => {
       const rateLimits = runtime.parts.host.accounts.requireUsageRateLimits()
       return clearDeepSeekApiKeyCredential(rateLimits)
+    }
+  }),
+  defineMethod({
+    name: 'accounts.relayStatus',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: null,
+    handler: async (): Promise<RpcResultByMethod['accounts.relayStatus']> => {
+      return getRelayAccountsStatus(false)
+    }
+  }),
+  defineMethod({
+    name: 'accounts.relayRefresh',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: RelayRefreshParams,
+    handler: async ({ providerId }): Promise<RpcResultByMethod['accounts.relayRefresh']> => {
+      return refreshRelayBalance(providerId)
+    }
+  }),
+  defineMethod({
+    name: 'accounts.relaySaveApiKey',
+    permission: 'accounts-admin',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: RelaySaveApiKeyParams,
+    handler: async ({
+      providerId,
+      apiKey
+    }): Promise<RpcResultByMethod['accounts.relaySaveApiKey']> => {
+      return saveRelayProviderApiKey(providerId, apiKey)
+    }
+  }),
+  defineMethod({
+    name: 'accounts.relayClearApiKey',
+    permission: 'accounts-admin',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: RelayProviderIdParams,
+    handler: async ({ providerId }): Promise<RpcResultByMethod['accounts.relayClearApiKey']> => {
+      return clearRelayProviderApiKey(providerId)
+    }
+  }),
+  defineMethod({
+    name: 'accounts.relaySaveProvider',
+    permission: 'accounts-admin',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: RelaySaveProviderParams,
+    handler: async (provider): Promise<RpcResultByMethod['accounts.relaySaveProvider']> => {
+      return saveRelayProvider(provider)
+    }
+  }),
+  defineMethod({
+    name: 'accounts.relayRemoveProvider',
+    permission: 'accounts-admin',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: RelayProviderIdParams,
+    handler: async ({ providerId }): Promise<RpcResultByMethod['accounts.relayRemoveProvider']> => {
+      return deleteRelayProvider(providerId)
     }
   })
 ] as const

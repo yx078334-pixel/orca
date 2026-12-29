@@ -133,7 +133,16 @@ const MessageBody = z.object({
   skills: z.array(z.object({ name: z.string().min(1), path: z.string().min(1) })).optional(),
   // Open like `sentAs`: a state a newer host writes reads as completed, never malformed.
   state: z.string().min(1).optional(),
-  completedAt: z.number().finite().optional()
+  completedAt: z.number().finite().optional(),
+  model: z.string().min(1).max(256).optional(),
+  replyUsage: z
+    .object({
+      model: z.string().min(1).max(256).optional(),
+      inputTokens: z.number().finite().nonnegative().optional(),
+      outputTokens: z.number().finite().nonnegative().optional(),
+      cacheTokens: z.number().finite().nonnegative().optional()
+    })
+    .optional()
 })
 const MessageMetadata = MessageBody.omit({ blocks: true })
 

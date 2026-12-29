@@ -12880,7 +12880,17 @@
                 "credits": "ai credits"
               }
             },
-            "claudePolling": "polling"
+            "claudePolling": "polling",
+            "relay": {
+              "title": "API relays",
+              "description": "Show remaining balance for mxxzzz and other OpenAI-compatible New API relays.",
+              "kw": {
+                "mxxzzz": "mxxzzz",
+                "relay": "relay",
+                "balance": "balance",
+                "newapi": "new api"
+              }
+            }
           }
         },
         "advanced": {
@@ -17131,6 +17141,27 @@
           "noArgs": "No args",
           "repoCustomArgs": "Repository custom args",
           "globalCustomArgs": "Global custom args"
+        },
+        "RelayAccountsSection": {
+          "loadFailed": "Could not read relay balances on this host.",
+          "title": "API relays",
+          "subtitle": "Show remaining balance for mxxzzz and other OpenAI-compatible New API relays.",
+          "remaining": "Remaining {{amount}}",
+          "used": "Used {{amount}}",
+          "total": "Total {{amount}}",
+          "noBalance": "Refresh to load the remaining balance.",
+          "needKey": "Save an API key or configure one in OpenCode.",
+          "opencodeKey": "Using the API key from OpenCode config.",
+          "refresh": "Refresh",
+          "keyTitle": "API key",
+          "keySaved": "Saved",
+          "save": "Save",
+          "forget": "Forget key",
+          "addTitle": "Add another relay",
+          "addName": "Relay name",
+          "add": "Add relay",
+          "keyPlaceholder": "sk-…",
+          "addUrlPlaceholder": "https://relay.example/v1"
         }
       },
       "right": {
@@ -25806,6 +25837,12 @@
       "movedProjectChat": {
         "text": "This project moved to the {{distro}} host, so new chats start there.",
         "open": "New chat there"
+      },
+      "replyUsage": {
+        "model": "Model {{model}}",
+        "input": "In {{value}}",
+        "output": "Out {{value}}",
+        "cache": "Cache {{value}}"
       }
     },
     "tab": {
