@@ -32,7 +32,9 @@ import type { AcpTextDrop } from './acp-turn-messages'
 import type { PendingAcpFailureNotice } from './acp-provisional-failure-notices'
 import type { NativeChatSubagentState } from '../../../shared/native-chat/native-chat-types'
 import {
+  acpNativeChatReplyUsage,
   grokNativeChatReplyUsage,
+  mergeNativeChatReplyUsage,
   nativeChatReplyUsage,
   type NativeChatReplyUsage
 } from '#shared/native-chat/native-chat-reply-usage'
@@ -55,6 +57,8 @@ export type AcpTimelineTranslatorOptions = {
   /** Present only when the provider child shares this OS PID namespace. */
   probeLocalPid?: AcpLocalPidProbe
   workingContextWindow?: (reported: number) => number
+  /** Session/turn model used when the provider reply omits one. */
+  currentModel?: () => string | undefined
 }
 
 /** Consume frames once; callers retry returned events. State lasts only for this provider child. */
@@ -85,6 +89,7 @@ export class AcpTimelineTranslator {
     text: string
     join: { thread?: string; turn?: string }
   } | null = null
+  private sessionModel: string | undefined
 
   constructor(private readonly options: AcpTimelineTranslatorOptions) {
     this.dialect = options.dialect ?? GENERIC_ACP_DIALECT
@@ -159,18 +164,28 @@ export class AcpTimelineTranslator {
 
   promptResult(
     clientMessageId: string,
-    { stopReason, _meta }: PromptResponse,
+    { stopReason, _meta, usage: promptUsage }: PromptResponse,
     at: number,
     cancel?: AcpPromptCancel,
     nextTurn?: string
   ): ProviderTimelineEvent[] {
     const hookBlock = this.dialect.hookBlock?.(_meta)
+    // Stamp while the turn is still running: a later item.update is dropped as turn-settled.
+    const usage = mergeNativeChatReplyUsage(
+      mergeNativeChatReplyUsage(
+        acpNativeChatReplyUsage(promptUsage, this.replyModel()),
+        grokNativeChatReplyUsage({ _meta, usage: asRecord(_meta)?.usage })
+      ),
+      nativeChatReplyUsage({ model: this.replyModel() })
+    )
+    const stamped = usage
+      ? this.stampAssistantReplyUsage(usage, { thread: this.providerSessionId })
+      : []
     const end = this.finishPrompt(clientMessageId, { stopReason, at, hookBlock, cancel, nextTurn })
-    const usage = grokNativeChatReplyUsage({ _meta, usage: asRecord(_meta)?.usage })
     return [
+      ...stamped,
       ...end,
-      ...this.context.promptResult(_meta, at, this.dialect, this.providerSessionId),
-      ...(usage ? this.stampAssistantReplyUsage(usage, { thread: this.providerSessionId }) : [])
+      ...this.context.promptResult(_meta, at, this.dialect, this.providerSessionId)
     ]
   }
 
@@ -200,8 +215,18 @@ export class AcpTimelineTranslator {
     return events
   }
 
-  contextModels = (models: unknown, at: number): ProviderTimelineEvent[] =>
-    this.context.models(models, at, this.dialect, { thread: this.options.sessionId })
+  contextModels = (models: unknown, at: number): ProviderTimelineEvent[] => {
+    const current = asRecord(models)?.currentModelId
+    if (typeof current === 'string' && current.trim()) {
+      this.sessionModel = current.trim()
+    }
+    return this.context.models(models, at, this.dialect, { thread: this.options.sessionId })
+  }
+
+  private replyModel(): string | undefined {
+    const current = this.options.currentModel?.()?.trim()
+    return current || this.sessionModel
+  }
 
   /** Discard loaded history except context-window information. */
   beginLoad = (): void => this.context.beginLoad(Boolean(this.prompts.current))
@@ -278,6 +303,7 @@ export class AcpTimelineTranslator {
     const billed =
       extension?.billedUsed?.kind === 'estimate'
         ? nativeChatReplyUsage({
+            model: this.replyModel(),
             inputTokens: extension.billedUsed.usage.inputTokens,
             outputTokens: extension.billedUsed.usage.outputTokens,
             cacheReadTokens: extension.billedUsed.usage.cacheReadInputTokens,

@@ -178,6 +178,44 @@ describe('readOpenCodeTranscriptPage', () => {
     expect(seen).toEqual(['msg-3', 'msg-5', 'msg-1', 'msg-2'])
   })
 
+  it('reloads an OpenCode assistant reply with model and token counts', () => {
+    const { db, path } = createTempDb()
+    applySchema(db)
+    db.prepare(
+      'INSERT INTO message (id, session_id, time_created, time_updated, data) VALUES (?, ?, ?, ?, ?)'
+    ).run(
+      'asst-1',
+      'ses-1',
+      2,
+      2,
+      JSON.stringify({
+        role: 'assistant',
+        model: { providerID: 'mxxzzz-Hermes', modelID: 'GPT-6.2-Sol' },
+        tokens: { input: 18, output: 2, cache: { read: 4, write: 1 } }
+      })
+    )
+    insertPart(db, {
+      id: 'prt-asst',
+      messageId: 'asst-1',
+      time: 2,
+      data: { type: 'text', text: '收到' }
+    })
+    const page = readOpenCodeTranscriptPage({ dbPath: path, sessionId: 'ses-1', limit: 1 })
+    expect(page?.items.map((item) => item.message)).toMatchObject([
+      {
+        id: 'asst-1',
+        role: 'assistant',
+        model: 'mxxzzz-Hermes/GPT-6.2-Sol',
+        replyUsage: {
+          model: 'mxxzzz-Hermes/GPT-6.2-Sol',
+          inputTokens: 18,
+          outputTokens: 2,
+          cacheTokens: 5
+        }
+      }
+    ])
+  })
+
   it('keeps hasMore true when a trim happens on the final short batch', () => {
     const { db, path } = createTempDb()
     applySchema(db)

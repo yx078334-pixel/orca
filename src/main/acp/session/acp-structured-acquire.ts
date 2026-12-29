@@ -206,6 +206,7 @@ export async function acquireAcpStructuredSession(input: {
         spawnedLaunch,
         options.currentModel
       ),
+      currentModel: options.currentModel,
       now,
       childStops: () => session?.childStops ?? NO_ACP_CHILD_STOPS,
       ...acpLaneChildWorkDelivery(deps, sessionId, events),

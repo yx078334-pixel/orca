@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { projectStructuredItemsToNativeChat } from '../agent-session/view/structured-agent-session-projection'
+import type { AgentJournalRenderItem } from '../agent-session/journal/agent-session-journal-types'
 import {
+  acpNativeChatReplyUsage,
   claudeNativeChatReplyUsage,
   formatNativeChatReplyUsageValue,
   nativeChatReplyUsage,
@@ -46,6 +49,68 @@ describe('native chat reply usage', () => {
       model: 'mxxzzz/gpt',
       inputTokens: 40,
       outputTokens: 9
+    })
+  })
+
+  it('reads OpenCode model objects and ACP prompt usage for a completed bot reply', () => {
+    expect(
+      openCodeNativeChatReplyUsage({
+        model: { providerID: 'mxxzzz-Hermes', modelID: 'GPT-6.2-Sol' },
+        tokens: { input: 18, output: 2, cache: { read: 4, write: 1 } }
+      })
+    ).toEqual({
+      model: 'mxxzzz-Hermes/GPT-6.2-Sol',
+      inputTokens: 18,
+      outputTokens: 2,
+      cacheTokens: 5
+    })
+    expect(
+      acpNativeChatReplyUsage(
+        {
+          inputTokens: 18,
+          outputTokens: 2,
+          totalTokens: 24,
+          cachedReadTokens: 4,
+          cachedWriteTokens: 1
+        },
+        'mxxzzz-Hermes / GPT-6.2-Sol'
+      )
+    ).toEqual({
+      model: 'mxxzzz-Hermes / GPT-6.2-Sol',
+      inputTokens: 18,
+      outputTokens: 2,
+      cacheTokens: 5
+    })
+  })
+
+  it('keeps persisted OpenCode reply usage when a reopened chat projects the journal row', () => {
+    const item = {
+      itemId: 'legacy:opencode:session:reply-1',
+      revision: 2,
+      sequence: 2,
+      observedAt: 20,
+      body: {
+        kind: 'message',
+        role: 'assistant',
+        blocks: [{ type: 'text', text: '收到' }],
+        model: 'mxxzzz-Hermes / GPT-6.2-Sol',
+        replyUsage: {
+          model: 'mxxzzz-Hermes / GPT-6.2-Sol',
+          inputTokens: 18,
+          outputTokens: 2,
+          cacheTokens: 5
+        }
+      }
+    } satisfies AgentJournalRenderItem
+    expect(projectStructuredItemsToNativeChat([item])[0]).toMatchObject({
+      role: 'assistant',
+      model: 'mxxzzz-Hermes / GPT-6.2-Sol',
+      replyUsage: {
+        model: 'mxxzzz-Hermes / GPT-6.2-Sol',
+        inputTokens: 18,
+        outputTokens: 2,
+        cacheTokens: 5
+      }
     })
   })
 

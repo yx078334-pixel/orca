@@ -86,6 +86,22 @@ export function claudeNativeChatReplyUsage(message: unknown): NativeChatReplyUsa
   })
 }
 
+function openCodeModelId(data: Record<string, unknown>): unknown {
+  const modelObject = asRecord(data.model)
+  const provider =
+    typeof modelObject?.providerID === 'string' ? modelObject.providerID.trim() : undefined
+  const model =
+    data.modelID ??
+    data.modelId ??
+    modelObject?.modelID ??
+    modelObject?.id ??
+    (typeof data.model === 'string' ? data.model : undefined)
+  if (typeof model === 'string' && provider && !model.includes('/')) {
+    return `${provider}/${model}`
+  }
+  return model
+}
+
 export function openCodeNativeChatReplyUsage(record: unknown): NativeChatReplyUsage | undefined {
   const data = asRecord(record)
   if (!data) {
@@ -93,13 +109,30 @@ export function openCodeNativeChatReplyUsage(record: unknown): NativeChatReplyUs
   }
   const tokens = asRecord(data.tokens)
   const cache = asRecord(tokens?.cache)
-  const modelObject = asRecord(data.model)
+  const usage = asRecord(data.usage)
   return nativeChatReplyUsage({
-    model: data.modelID ?? data.modelId ?? modelObject?.modelID ?? modelObject?.id ?? data.model,
-    inputTokens: tokens?.input,
-    outputTokens: tokens?.output,
-    cacheReadTokens: cache?.read,
-    cacheCreationTokens: cache?.write
+    model: openCodeModelId(data),
+    inputTokens: tokens?.input ?? usage?.inputTokens ?? usage?.input_tokens,
+    outputTokens: tokens?.output ?? usage?.outputTokens ?? usage?.output_tokens,
+    cacheReadTokens: cache?.read ?? usage?.cachedReadTokens ?? usage?.cacheReadTokens,
+    cacheCreationTokens: cache?.write ?? usage?.cachedWriteTokens ?? usage?.cacheWriteTokens
+  })
+}
+
+/** ACP prompt results report camelCase usage on the result, not inside `_meta`. */
+export function acpNativeChatReplyUsage(
+  usage: unknown,
+  model?: unknown
+): NativeChatReplyUsage | undefined {
+  const record = asRecord(usage)
+  return nativeChatReplyUsage({
+    model: model ?? record?.model,
+    inputTokens: record?.inputTokens ?? record?.input_tokens,
+    outputTokens: record?.outputTokens ?? record?.output_tokens,
+    cacheReadTokens:
+      record?.cachedReadTokens ?? record?.cacheReadTokens ?? record?.cache_read_input_tokens,
+    cacheCreationTokens:
+      record?.cachedWriteTokens ?? record?.cacheWriteTokens ?? record?.cache_creation_input_tokens
   })
 }
 

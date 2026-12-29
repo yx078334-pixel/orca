@@ -207,4 +207,51 @@ describe('OpenCode background shell tasks', () => {
     ])
     expect(h.translator.backgroundTasks.runningIds).toEqual([])
   })
+
+  it('stamps OpenCode prompt usage onto the streamed reply before the turn ends', () => {
+    const h = createHarness()
+    h.translator.contextModels(
+      { currentModelId: 'mxxzzz-Hermes / GPT-6.2-Sol', availableModels: [] },
+      1
+    )
+    h.translator.openPrompt('msg-1', 10)
+    h.update(chunk('asst-1', '收到'), 20)
+    const events = h.translator.promptResult(
+      'msg-1',
+      {
+        stopReason: 'end_turn',
+        usage: {
+          inputTokens: 18,
+          outputTokens: 2,
+          totalTokens: 24,
+          cachedReadTokens: 4,
+          cachedWriteTokens: 1
+        }
+      },
+      30
+    )
+    const stampAt = events.findIndex(
+      (event) =>
+        event.type === 'item.update' &&
+        event.body.kind === 'message' &&
+        event.body.replyUsage !== undefined
+    )
+    const endAt = events.findIndex((event) => event.type === 'turn.end')
+    expect(stampAt).toBeGreaterThanOrEqual(0)
+    expect(endAt).toBeGreaterThan(stampAt)
+    expect(events[stampAt]).toMatchObject({
+      type: 'item.update',
+      body: {
+        kind: 'message',
+        role: 'assistant',
+        model: 'mxxzzz-Hermes / GPT-6.2-Sol',
+        replyUsage: {
+          model: 'mxxzzz-Hermes / GPT-6.2-Sol',
+          inputTokens: 18,
+          outputTokens: 2,
+          cacheTokens: 5
+        }
+      }
+    })
+  })
 })
