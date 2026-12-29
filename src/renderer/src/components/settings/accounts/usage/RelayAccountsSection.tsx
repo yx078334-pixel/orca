@@ -22,29 +22,29 @@ export function RelayAccountsSection({ owner }: { owner: RuntimeClientTarget }):
   const [error, setError] = useState<string | null>(null)
   const webClient = isWebClientLocation()
 
-  const load = async (refresh: boolean, providerId?: string): Promise<void> => {
-    try {
-      const next = refresh
-        ? await callRuntimeRpc(owner, 'accounts.relayRefresh', providerId ? { providerId } : {})
-        : await callRuntimeRpc(owner, 'accounts.relayStatus')
-      setStatus(next)
-      setError(null)
-    } catch {
-      setError(
-        t(
-          'auto.components.settings.RelayAccountsSection.loadFailed',
-          'Could not read relay balances on this host.'
-        )
-      )
-    }
-  }
-
-  const ownerKey = owner.kind === 'environment' ? owner.environmentId : 'local'
   useEffect(() => {
-    void load(true)
-    // Reload when the Settings host changes; `load` closes over that owner.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ownerKey])
+    let cancelled = false
+    void callRuntimeRpc(owner, 'accounts.relayRefresh', {})
+      .then((next) => {
+        if (!cancelled) {
+          setStatus(next)
+          setError(null)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError(
+            t(
+              'auto.components.settings.RelayAccountsSection.loadFailed',
+              'Could not read relay balances on this host.'
+            )
+          )
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [owner, t])
 
   return (
     <AccountProvider

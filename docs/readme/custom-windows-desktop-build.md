@@ -30,4 +30,8 @@ Balance refresh queries `https://mxxzzz.com/api/usage/token/` and `https://mxxzz
 
 ## GitHub Actions on this fork
 
-The upstream Windows jobs (`dev-channel-win-build.yml`, release signing twins) are gated with `github.repository == 'stablyai/orca'`, so they will not run on this fork. Build locally on `DESKTOP-38BLDR2`, or add a fork-owned `workflow_dispatch` Windows job later if you want CI artifacts. Unsigned local builds are expected; SmartScreen may warn on first launch.
+The upstream Windows jobs (`dev-channel-win-build.yml`, release signing twins) are gated with `github.repository == 'stablyai/orca'`, so they will not run on this fork.
+
+This branch adds `.github/workflows/build-windows-custom.yml`. It runs on `windows-latest` for pushes to `cursor/mxxzzz-balance-chat-usage-5652` and for `workflow_dispatch`. The job installs Node 24 and the repo pnpm pin, builds the Windows native helpers, then packages an unsigned NSIS installer with `pnpm build:win -- --publish never`. Download `orca-windows-setup-<sha>` from the Actions run. If NSIS packaging fails after the unpacked app exists, `orca-windows-unpacked-<sha>` is still uploaded.
+
+GitHub disables Actions on new forks until the owner turns them on. If a push does not start a run, enable Actions for `yx078334-pixel/orca`, then dispatch **Custom Windows desktop build**. Unsigned installers are expected; SmartScreen may warn on first launch.
