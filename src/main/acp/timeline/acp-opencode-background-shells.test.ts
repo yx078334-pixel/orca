@@ -310,7 +310,7 @@ describe('OpenCode background shell tasks', () => {
     const assistant = overlay
       .created()
       .map((item) => ({
-        itemId: item.identity ? `${item.identity}` : 'row',
+        itemId: 'legacy:opencode:bot:asst-1',
         revision: 1,
         sequence: 1,
         observedAt: 30,
