@@ -17,6 +17,7 @@ import type {
   AgentSessionBackgroundTaskRunState
 } from '../agent-session/background-tasks/agent-session-background-task-wire'
 import type { AgentSessionTokenUsage } from '../agent-session/conversation-context/agent-session-context-usage'
+import type { NativeChatReplyUsage } from './native-chat-reply-usage'
 import type { AgentSessionOrcaStop } from '../agent-session/lifecycle/stopping/agent-session-orca-stop'
 import type { AgentSessionFailureFact } from '../agent-session/failures/agent-session-failure'
 import type {
@@ -285,6 +286,8 @@ export type NativeChatMessage = NativeChatJournalRowFields & {
   provider?: string
   /** On assistant responses whose accounting reflects the prompt the model read. */
   usage?: AgentSessionTokenUsage
+  /** Per-reply model and token/cache counts. Absent fields were not reported. */
+  replyUsage?: NativeChatReplyUsage
   /** Explicit turn key overrides differing ids for turn deduplication. */
   turnId?: string
   /** Provider conversation-tree predecessor id; older hosts omit it. */

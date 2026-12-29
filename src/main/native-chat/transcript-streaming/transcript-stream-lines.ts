@@ -3,6 +3,7 @@ import { StringDecoder } from 'node:string_decoder'
 import type { NativeChatMessage } from '../../../shared/native-chat/native-chat-types'
 import {
   nativeChatDecodedMessages,
+  rememberNativeChatDecodedMessage,
   type NativeChatDecodedLine
 } from '../transcript-decoding/transcript-decoded-line'
 import { transcriptFallbackId } from './transcript-fallback-id'
@@ -49,7 +50,7 @@ export async function decodeTranscriptStream(
         sourceOrder ? index : undefined
       )
       latest = ordered.latest
-      messages.push(ordered.message)
+      rememberNativeChatDecodedMessage(messages, ordered.message)
     }
   }
 }

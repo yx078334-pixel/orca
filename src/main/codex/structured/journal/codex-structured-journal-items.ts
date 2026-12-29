@@ -49,6 +49,10 @@ import {
   type JournalReasoningLifecycle
 } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-reasoning-row'
 import type { CodexRowAttribution } from '../background-work/codex-subagent-linkage'
+import type { AgentJournalItemBody } from '#shared/agent-session/journal/agent-session-journal-types'
+import type { StructuredAgentSessionItemAppendOptions } from '../../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
+import type { NativeChatReplyUsage } from '#shared/native-chat/native-chat-reply-usage'
+import { mergeNativeChatReplyUsage } from '#shared/native-chat/native-chat-reply-usage'
 import { codexFileChangeApprovalDetail } from '../prompts/codex-file-change-approval-detail'
 
 export class CodexJournalItems {
@@ -59,6 +63,11 @@ export class CodexJournalItems {
   /** Each item's row: live by `codexStructuredItemKey`; imported or seeded by `codexTurnItemKey`. */
   readonly identities = new Map<string, AgentJournalItemIdentity>()
   private readonly details = new Map<string, string>()
+  private lastAssistant: {
+    identity: AgentJournalItemIdentity
+    body: Extract<AgentJournalItemBody, { kind: 'message' }>
+    options: StructuredAgentSessionItemAppendOptions
+  } | null = null
 
   constructor(
     private readonly deps: Pick<
@@ -194,6 +203,20 @@ export class CodexJournalItems {
     )
     if (!admission.accepted || typeof event.helperSnapshot === 'string') {
       return { handled: true, admission }
+    }
+    if (
+      translated.body.kind === 'message' &&
+      translated.body.role === 'assistant' &&
+      item.type === 'agentMessage'
+    ) {
+      this.lastAssistant = {
+        identity,
+        body: translated.body,
+        options: {
+          ...this.deps.attributionFor(event.threadId, turnId),
+          ...(startedAt === undefined ? {} : { observedAt: startedAt })
+        }
+      }
     }
     if (event.method === 'item/completed') {
       this.streams.forget(event.threadId, item.id)
@@ -351,5 +374,23 @@ export class CodexJournalItems {
       this.activeItems.delete(oldest)
     }
     return CODEX_JOURNAL_ADMITTED
+  }
+
+  stampLastAssistantReplyUsage(replyUsage: NativeChatReplyUsage): void {
+    const last = this.lastAssistant
+    if (!last) {
+      return
+    }
+    const merged = mergeNativeChatReplyUsage(last.body.replyUsage, replyUsage)
+    if (!merged) {
+      return
+    }
+    const body = {
+      ...last.body,
+      ...(merged.model ? { model: merged.model } : {}),
+      replyUsage: merged
+    }
+    this.deps.sink.appendItem(last.identity, body, last.options)
+    this.lastAssistant = { ...last, body }
   }
 }

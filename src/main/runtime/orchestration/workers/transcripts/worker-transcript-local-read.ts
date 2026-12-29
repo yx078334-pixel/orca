@@ -7,7 +7,10 @@ import {
 } from '../../../../native-chat/transcript-tail-reader'
 import { TAIL_CHUNK_BYTES } from '../../../../native-chat/transcript-watching/transcript-tail-boundary'
 import type { nativeChatTurnEvidenceObserverForAgent } from '../../../../native-chat/transcript-decoding/transcript-turn-evidence'
-import { nativeChatDecodedMessages } from '../../../../native-chat/transcript-decoding/transcript-decoded-line'
+import {
+  nativeChatDecodedMessages,
+  rememberNativeChatDecodedMessage
+} from '../../../../native-chat/transcript-decoding/transcript-decoded-line'
 import { wholeLineCount } from '../../../../native-chat/transcript-decoding/transcript-line-groups'
 import { transcriptFallbackId } from '../../../../native-chat/transcript-streaming/transcript-fallback-id'
 import {
@@ -242,8 +245,11 @@ async function scanForwardPage(args: {
     }
     const decoded = args.decode(line, transcriptFallbackId(args.filePath, pendingStart))
     for (const message of nativeChatDecodedMessages(decoded)) {
-      messages.push(message)
-      messageEnds.push(lineEnd)
+      const before = messages.length
+      rememberNativeChatDecodedMessage(messages, message)
+      if (messages.length > before) {
+        messageEnds.push(lineEnd)
+      }
     }
   }
 

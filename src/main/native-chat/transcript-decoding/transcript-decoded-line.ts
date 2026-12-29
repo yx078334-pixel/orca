@@ -21,3 +21,16 @@ export function nativeChatDecodedMessages(
   }
   return 'role' in decoded ? [decoded] : decoded
 }
+
+/** Later Codex token_count rows re-emit the same assistant id with usage attached. */
+export function rememberNativeChatDecodedMessage(
+  messages: NativeChatMessage[],
+  message: NativeChatMessage
+): void {
+  const index = messages.findIndex((entry) => entry.id === message.id)
+  if (index !== -1) {
+    messages[index] = message
+    return
+  }
+  messages.push(message)
+}

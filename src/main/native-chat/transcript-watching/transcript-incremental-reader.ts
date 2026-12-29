@@ -2,7 +2,10 @@ import type {
   NativeChatMessage,
   NativeChatTurnLifecycle
 } from '../../../shared/native-chat/native-chat-types'
-import { nativeChatDecodedMessages } from '../transcript-decoding/transcript-decoded-line'
+import {
+  nativeChatDecodedMessages,
+  rememberNativeChatDecodedMessage
+} from '../transcript-decoding/transcript-decoded-line'
 import { transcriptFallbackId } from '../transcript-streaming/transcript-fallback-id'
 import { extendTranscriptBoundary } from './transcript-file-version'
 import { inTranscriptFileOrder } from '../transcript-streaming/transcript-file-order'
@@ -148,7 +151,7 @@ export async function readIncrementalTranscriptMessages(
         sourceOrder ? index : undefined
       )
       state.latestTimestamp = ordered.latest
-      messages.push(ordered.message)
+      rememberNativeChatDecodedMessage(messages, ordered.message)
       if (onBatch && messages.length >= APPEND_BATCH_MESSAGE_LIMIT) {
         onBatch(messages.splice(0))
       }

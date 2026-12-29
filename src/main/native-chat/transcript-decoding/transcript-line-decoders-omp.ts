@@ -7,6 +7,7 @@ import {
   type NativeChatMessage
 } from '../../../shared/native-chat/native-chat-types'
 import type { AgentSessionTokenUsage } from '../../../shared/agent-session/conversation-context/agent-session-context-usage'
+import { nativeChatReplyUsage } from '#shared/native-chat/native-chat-reply-usage'
 import { buildImageDataUri } from '../../../shared/file-preview/image-data-uri'
 import { asRecord } from '../../ai-vault/parsing/session-record-fields'
 import { extractString } from '../../../shared/text/trimmed-string'
@@ -168,7 +169,7 @@ function isOmpTodoReminderBlocks(blocks: readonly NativeChatBlock[]): boolean {
 
 function ompServing(
   message: Record<string, unknown>
-): Pick<NativeChatMessage, 'model' | 'provider' | 'usage'> {
+): Pick<NativeChatMessage, 'model' | 'provider' | 'usage' | 'replyUsage'> {
   const model = extractString(message.model)
   const provider = extractString(message.provider)
   // Match OMP’s context gauge, which excludes failed/aborted reply accounting.
@@ -176,10 +177,18 @@ function ompServing(
     message.stopReason === 'aborted' || message.stopReason === 'error'
       ? null
       : ompTokenUsage(message.usage)
+  const replyUsage = nativeChatReplyUsage({
+    model,
+    inputTokens: usage?.inputTokens,
+    outputTokens: usage?.outputTokens,
+    cacheReadTokens: usage?.cacheReadInputTokens,
+    cacheCreationTokens: usage?.cacheCreationInputTokens
+  })
   return {
     ...(model ? { model } : {}),
     ...(provider ? { provider } : {}),
-    ...(usage ? { usage } : {})
+    ...(usage ? { usage } : {}),
+    ...(replyUsage ? { replyUsage } : {})
   }
 }
 

@@ -13,6 +13,7 @@ import {
   ACCOUNTS_DEEPSEEK_SECTION_ID,
   getAccountsDeepSeekSearchEntries
 } from './accounts-deepseek-search'
+import { getAccountsRelaySearchEntries } from './accounts-relay-search'
 import {
   ACCOUNTS_MINIMAX_SECTION_ID,
   getAccountsMiniMaxSearchEntries
@@ -234,7 +235,8 @@ function buildAccountsPaneSearchEntries(includeZcodeCliSetup: boolean): Settings
     ...getAccountsCopilotSearchEntries(),
     ...getAccountsMistralVibeSearchEntries(),
     ...getAccountsZcodePlanSearchEntries({ includeCliSetup: includeZcodeCliSetup }),
-    ...getAccountsDeepSeekSearchEntries()
+    ...getAccountsDeepSeekSearchEntries(),
+    ...getAccountsRelaySearchEntries()
   ]
 }
 

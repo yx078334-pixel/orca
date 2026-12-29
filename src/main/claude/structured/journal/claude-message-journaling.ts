@@ -1,4 +1,5 @@
 import { writeClaudeTerminalFailure } from './claude-terminal-failure'
+import { claudeNativeChatReplyUsage } from '#shared/native-chat/native-chat-reply-usage'
 import { agentSessionFailureWords } from '../../../../shared/agent-session/failures/agent-session-failure-words'
 import {
   agentJournalItemKey,
@@ -125,7 +126,12 @@ export function journalClaudeMessage(
     assistant: envelope.role === 'assistant'
   }
   const openOutputTurn = (): void => ctx.turn.ensureOpen(message, source, observedAt)
-  const messageBody = claudeMessageBody(outputEnvelope)
+  const messageBody = claudeMessageBody(
+    outputEnvelope,
+    envelope.role === 'assistant'
+      ? claudeNativeChatReplyUsage(claudeRecord(message.message))
+      : undefined
+  )
   const ordinaryFailure =
     typeof message.api_error === 'string' && message.api_error !== 'usage_limit_reached'
       ? {

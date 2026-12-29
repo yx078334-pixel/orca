@@ -138,6 +138,12 @@ import {
   AntigravityUnheldTerminalsParams
 } from './accounts/antigravity-accounts-params'
 import {
+  RelayProviderIdParams,
+  RelayRefreshParams,
+  RelaySaveApiKeyParams,
+  RelaySaveProviderParams
+} from './accounts/relay-balance-params'
+import {
   UsageCredentialApiKeyParams,
   UsageCredentialSessionCookieParams
 } from './accounts/usage-credentials-params'
@@ -1391,6 +1397,12 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.minimaxCredentialsStatus': null,
   'accounts.minimaxSaveApiKey': UsageCredentialApiKeyParams,
   'accounts.minimaxSaveSessionCookie': UsageCredentialSessionCookieParams,
+  'accounts.relayClearApiKey': RelayProviderIdParams,
+  'accounts.relayRefresh': RelayRefreshParams,
+  'accounts.relayRemoveProvider': RelayProviderIdParams,
+  'accounts.relaySaveApiKey': RelaySaveApiKeyParams,
+  'accounts.relaySaveProvider': RelaySaveProviderParams,
+  'accounts.relayStatus': null,
   'accounts.removeClaude': RemoveAccountParams,
   'accounts.removeCodex': RemoveAccountParams,
   'accounts.removeData': RemoveDataAccountParams,

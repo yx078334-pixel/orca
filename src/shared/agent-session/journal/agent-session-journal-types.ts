@@ -25,6 +25,7 @@ import type { AgentMessageSource } from './agent-session-message-source'
 import type { AgentSessionExecutionOptions } from '../options/protocol/agent-session-execution-options'
 import type { StructuredAgentSessionTargetSelection } from '../requests/structured-agent-session-send-mutation'
 import type { AgentJournalOrcaCardItem } from '../../agent-journal-orca-card-items'
+import type { NativeChatReplyUsage } from '../../native-chat/native-chat-reply-usage'
 export type { AgentJournalAgentStartItem } from '../../agent-journal-orca-card-items'
 
 /** Bump only alongside a read-time upcaster in `journal-row-schema.ts`. */
@@ -97,6 +98,10 @@ export type AgentJournalMessageItem = {
   state?: AgentJournalMessageState
   /** Host-observed message/turn/stream end; absent for history or crash recovery without a live end, so no duration is claimed. */
   completedAt?: number
+  /** Serving model for this assistant reply, when the provider named one. */
+  model?: string
+  /** Per-reply token/cache accounting. Absent fields were not reported. */
+  replyUsage?: NativeChatReplyUsage
 } & AgentJournalBotMessageFields
 
 export type AgentJournalToolCallState = 'running' | 'completed' | 'failed'

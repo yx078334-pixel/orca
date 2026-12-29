@@ -28,6 +28,7 @@ import { NativeChatForkAction } from '../actions/NativeChatForkAction'
 import type { useNativeChatWorkRun } from '../../tools/runs/use-native-chat-work-run'
 import { useTranslate } from '@/i18n/use-translate'
 import { NativeChatGalleryMessageContext } from '../../media/images/gallery/native-chat-image-gallery-context'
+import { NativeChatReplyUsageFooter } from './NativeChatReplyUsageFooter'
 
 function messageIsStreaming(
   message: NativeChatMessage,
@@ -148,6 +149,7 @@ export function NativeChatAssistantMessageRow({
           <NativeChatToolRun {...toolRun} />
         </NativeChatGalleryMessageContext>
       ) : null}
+      {showControls ? <NativeChatReplyUsageFooter message={message} /> : null}
       {showControls ? (
         <NativeChatAgentControls
           markdown={quiet.quiet ? nativeChatNothingToReportLabel(t) : words}

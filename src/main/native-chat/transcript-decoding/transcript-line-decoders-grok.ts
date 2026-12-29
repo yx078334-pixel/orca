@@ -9,6 +9,7 @@ import { timestampMs } from '../../ai-vault/parsing/session-record-time'
 import { stripGrokUserQueryEnvelope } from '../../ai-vault/scanners/grok/session-scanner-grok-user-text'
 import { blockText, claudeContentBlocks, toolResultOutput } from './transcript-record-blocks'
 import { AGENT_SESSION_PASTED_IMAGE_SUFFIX_SOURCE } from '../../../shared/agent-session/agent-session-attachments'
+import { grokNativeChatReplyUsage } from '#shared/native-chat/native-chat-reply-usage'
 
 export function decodeGrokTranscriptLine(
   line: string,
@@ -50,12 +51,15 @@ export function decodeGrokTranscriptLine(
     }
     if (type === 'assistant') {
       const toolBlocks = grokToolCallBlocks(body.tool_calls)
+      const replyUsage = grokNativeChatReplyUsage(record)
       return {
         id,
         role: 'assistant',
         blocks: [...blocks, ...toolBlocks],
         timestamp,
-        source: 'transcript'
+        source: 'transcript',
+        ...(replyUsage?.model ? { model: replyUsage.model } : {}),
+        ...(replyUsage ? { replyUsage } : {})
       }
     }
     return { id, role: 'user', blocks, timestamp, source: 'transcript' }

@@ -14,6 +14,7 @@ import {
   withOpenCode2SessionParts
 } from './opencode2-session-parts'
 import type { NativeChatBlock } from '#shared/native-chat/native-chat-types'
+import { openCodeNativeChatReplyUsage } from '#shared/native-chat/native-chat-reply-usage'
 import type {
   OpenCodeTranscriptPage,
   OpenCodeTranscriptSignal,
@@ -179,10 +180,16 @@ function messageItems(
     blocks
   )
   const fingerprint = `${updatedAt}:${createHash('sha256').update(row.data).digest('hex')}`
+  const replyUsage = row.type === 'assistant' ? openCodeNativeChatReplyUsage(record) : undefined
   return messages.toReversed().map((message) => ({
     rowid: messageCursor,
     fingerprint,
-    message: { ...message, transcriptOffset: messageCursor }
+    message: {
+      ...message,
+      transcriptOffset: messageCursor,
+      ...(message.role === 'assistant' && replyUsage?.model ? { model: replyUsage.model } : {}),
+      ...(message.role === 'assistant' && replyUsage ? { replyUsage } : {})
+    }
   }))
 }
 
